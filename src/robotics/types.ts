@@ -64,6 +64,7 @@ export interface KinematicResult {
   tcpTransform: Transform;
   tcpPose: Pose;
   jointTransforms: readonly [Transform, Transform, Transform, Transform, Transform, Transform];
+  jointFramesBefore: readonly [Transform, Transform, Transform, Transform, Transform, Transform];
   jointOrigins: readonly [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
   jointAxes: readonly [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
 }

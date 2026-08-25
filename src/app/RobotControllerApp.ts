@@ -132,7 +132,7 @@ export class RobotControllerApp {
           </aside>
           <section class="viewport-panel panel-surface" aria-label="3D simulation viewport">
             <div class="viewport-toolbar"><div><p class="eyebrow">LIVE KINEMATICS / WORLD FRAME</p><h2>Workspace viewport</h2></div><div class="viewport-tools"><button class="tool-button active" data-camera="isometric">ISO</button><button class="tool-button" data-camera="front">FRONT</button><button class="tool-button" data-camera="top">TOP</button><button class="tool-button" data-camera="side">SIDE</button></div></div>
-            <div class="viewport-stage" data-viewport><div class="viewport-overlay overlay-top-left"><span class="crosshair">⌖</span><span>WORLD / BASE</span></div><div class="viewport-overlay overlay-bottom-left"><span class="axis-key"><i class="axis-x"></i>X</span><span class="axis-key"><i class="axis-y"></i>Y</span><span class="axis-key"><i class="axis-z"></i>Z</span></div><div class="viewport-overlay overlay-bottom-right"><span>ORBIT <strong>ON</strong></span><span>ZOOM <strong>SCROLL</strong></span></div><div class="viewport-status"><span class="status-dot online"></span><span data-viewport-status>FK STREAM NOMINAL</span></div></div>
+            <div class="viewport-stage" data-viewport><div class="viewport-overlay overlay-top-left"><span>WORLD / BASE</span></div><div class="viewport-overlay overlay-bottom-left"><span class="axis-key"><i class="axis-x"></i>X</span><span class="axis-key"><i class="axis-y"></i>Y</span><span class="axis-key"><i class="axis-z"></i>Z</span></div><div class="viewport-overlay overlay-bottom-right"><span>ORBIT <strong>ON</strong></span><span>ZOOM <strong>SCROLL</strong></span></div><div class="viewport-status"><span class="status-dot online"></span><span data-viewport-status>FK STREAM NOMINAL</span></div></div>
             <div class="viewport-footer"><div class="visibility-toggles"><label><input type="checkbox" data-visibility="grid" checked> GRID</label><label><input type="checkbox" data-visibility="axes" checked> AXES</label><label><input type="checkbox" data-visibility="frames" checked> FRAMES</label><label><input type="checkbox" data-visibility="trail" checked> TCP TRAIL</label></div><div class="viewport-source">SOURCE <strong>SIMULATION BACKEND</strong></div></div>
           </section>
           <aside class="telemetry-rail panel-surface">
@@ -245,7 +245,7 @@ export class RobotControllerApp {
     return `<div class="panel-intro"><span class="eyebrow">JOINT POSITION CONTROL</span><p>Radians internally · degrees at the operator boundary. Limits are enforced before FK.</p></div><div class="joint-editor">${this.joints.map((joint, index) => {
       const limit = this.configuration.jointLimits[index];
       const value = joint * RAD_TO_DEG;
-      return `<div class="joint-row"><div class="joint-row-top"><label for="joint-${index}"><span class="joint-index">J${index + 1}</span>${['BASE', 'SHOULDER', 'ELBOW', 'WRIST ROLL', 'WRIST PITCH', 'TOOL YAW'][index]}</label><div class="joint-value"><input id="joint-${index}" type="number" step="0.1" min="${limit.minPosition * RAD_TO_DEG}" max="${limit.maxPosition * RAD_TO_DEG}" data-joint="${index}" value="${value.toFixed(1)}" aria-label="J${index + 1} angle in degrees"><span>°</span></div></div><input class="joint-range" type="range" min="${limit.minPosition * RAD_TO_DEG}" max="${limit.maxPosition * RAD_TO_DEG}" step="0.1" data-joint="${index}" value="${value}" aria-label="J${index + 1} slider"><div class="limit-labels"><span>${signed(limit.minPosition * RAD_TO_DEG, 0)}°</span><span>${signed(limit.maxPosition * RAD_TO_DEG, 0)}°</span></div></div>`;
+      return `<div class="joint-row"><div class="joint-row-top"><label for="joint-${index}"><span class="joint-index">J${index + 1}</span>${['BASE', 'SHOULDER', 'ELBOW', 'WRIST ROLL', 'WRIST PITCH', 'WRIST 3 / TOOL ROLL'][index]}</label><div class="joint-value"><input id="joint-${index}" type="number" step="0.1" min="${limit.minPosition * RAD_TO_DEG}" max="${limit.maxPosition * RAD_TO_DEG}" data-joint="${index}" value="${value.toFixed(1)}" aria-label="J${index + 1} angle in degrees"><span>°</span></div></div><input class="joint-range" type="range" min="${limit.minPosition * RAD_TO_DEG}" max="${limit.maxPosition * RAD_TO_DEG}" step="0.1" data-joint="${index}" value="${value}" aria-label="J${index + 1} slider"><div class="limit-labels"><span>${signed(limit.minPosition * RAD_TO_DEG, 0)}°</span><span>${signed(limit.maxPosition * RAD_TO_DEG, 0)}°</span></div></div>`;
     }).join('')}</div><div class="panel-note"><span class="note-icon">i</span><span>Commands flow through joint limits → RobotState → forward kinematics → renderer.</span></div>`;
   }
 
@@ -305,7 +305,12 @@ export class RobotControllerApp {
   }
 
   private renderScene(): void {
-    this.viewport.setRobotFrames(this.fk.jointTransforms.map((transform) => matrixArray(transform.matrix)));
+    this.viewport.setRobotKinematics(
+      this.fk.jointFramesBefore.map((transform) => matrixArray(transform.matrix)),
+      this.fk.jointOrigins,
+      matrixArray(this.fk.tcpTransform.matrix),
+      this.joints
+    );
     this.viewport.setTrail(this.path);
     this.viewport.setTeachTarget(matrixArray(transformFromPose(this.targetPose).matrix));
   }
@@ -313,9 +318,9 @@ export class RobotControllerApp {
   private setJoint(index: number, value: number): void {
     if (index < 0 || index >= 6) return;
     this.stopMotion(false);
-    const next = [...this.joints] as JointVector;
+    const next = [...this.joints] as number[];
     next[index] = value;
-    this.applyJoints(clampToJointLimits(this.configuration, next), true);
+    this.applyJoints(clampToJointLimits(this.configuration, next as unknown as JointVector), true);
   }
 
   private applyJoints(next: JointVector, addPath: boolean): void {
@@ -440,7 +445,7 @@ export class RobotControllerApp {
       this.setStatus('INVALID ROTATION MATRIX · ROWS MUST BE ORTHONORMAL', 'error');
       return;
     }
-    this.targetPose = poseFromTransform({ matrix: values as Matrix4Array });
+    this.targetPose = poseFromTransform({ matrix: values as unknown as Matrix4Array });
     this.solveTarget(true);
   }
 

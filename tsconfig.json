@@ -17,9 +17,7 @@
     ]
   },
   "include": [
-    "src/robotics/**/*.ts",
-    "src/control/**/*.ts",
-    "src/routines/**/*.ts",
+    "src/**/*.ts",
     "tests/**/*.ts"
   ],
   "exclude": [

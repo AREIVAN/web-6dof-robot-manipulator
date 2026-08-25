@@ -6,6 +6,7 @@ import {
   geometricJacobian,
   inverse4,
   multiply4,
+  norm3,
   orientationErrorVector,
   requiredQuinticDuration,
   rotationFromMatrix4,
@@ -52,6 +53,26 @@ describe("robotics kinematics", () => {
     expect(result.tcpTransform.matrix.every(Number.isFinite)).toBe(true);
     expect(result.jointAxes).toHaveLength(6);
     expect(result.jointOrigins).toHaveLength(6);
+    expect(result.jointFramesBefore).toHaveLength(6);
+    result.jointFramesBefore.forEach((frame, index) => {
+      expect([frame.matrix[3], frame.matrix[7], frame.matrix[11]]).toEqual(result.jointOrigins[index]);
+      expect([frame.matrix[2], frame.matrix[6], frame.matrix[10]]).toEqual(result.jointAxes[index]);
+      expect(norm3(result.jointAxes[index])).toBeCloseTo(1, 10);
+    });
+  });
+
+  it("keeps every revolute degree of freedom active in the FK chain", () => {
+    const baseline = forwardKinematics(configuration, sampleJoints);
+    for (let joint = 0; joint < 6; joint += 1) {
+      const moved = [...sampleJoints] as number[];
+      moved[joint] += 0.1;
+      const movedResult = forwardKinematics(configuration, moved as unknown as JointVector);
+      const orientationDelta = orientationErrorVector(
+        rotationFromMatrix4(baseline.tcpTransform.matrix),
+        rotationFromMatrix4(movedResult.tcpTransform.matrix)
+      );
+      expect(Math.sqrt(orientationDelta.reduce((sum, value) => sum + value ** 2, 0))).toBeGreaterThan(0.05);
+    }
   });
 
   it("matches the geometric Jacobian linear rows by finite differences", () => {

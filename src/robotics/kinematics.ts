@@ -14,10 +14,15 @@ export function forwardKinematics(configuration: RobotConfiguration, joints: Joi
   assertValidRobotConfiguration(configuration);
   let current = configuration.baseTransform.matrix;
   const jointTransforms: Transform[] = [];
+  const jointFramesBefore: Transform[] = [];
   const origins: Vector3[] = [];
   const axes: Vector3[] = [];
   for (let index = 0; index < configuration.jointCount; index += 1) {
+    // For standard DH, revolute joint i rotates about z_(i-1). Capture the
+    // origin and axis before multiplying A_i(q_i), not from the post-joint
+    // transform returned in jointTransforms.
     const frameBeforeJoint: Transform = { matrix: current };
+    jointFramesBefore.push(frameBeforeJoint);
     origins.push(originOf(frameBeforeJoint.matrix));
     axes.push(zAxisOf(frameBeforeJoint.matrix));
     current = multiply4(current, dhTransform(configuration.links[index], joints[index]).matrix);
@@ -28,6 +33,7 @@ export function forwardKinematics(configuration: RobotConfiguration, joints: Joi
     tcpTransform,
     tcpPose: poseFromTransform(tcpTransform),
     jointTransforms: jointTransforms as unknown as KinematicResult["jointTransforms"],
+    jointFramesBefore: jointFramesBefore as unknown as KinematicResult["jointFramesBefore"],
     jointOrigins: origins as unknown as KinematicResult["jointOrigins"],
     jointAxes: axes as unknown as KinematicResult["jointAxes"]
   };
